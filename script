@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot RNG Battle Arena</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: #121214;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* ⏳ LOADING SCREEN */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e1e24, #0f0f12);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 1s ease, visibility 1s;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid #333;
+            border-top: 6px solid #ffd700;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 📱 MAIN GAME LAYOUT */
+        #game-container {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            height: 100vh;
+            visibility: hidden;
+        }
+
+        /* 📊 SIDEBAR (Stats & Controls) */
+        #sidebar {
+            background: #1a1a1e;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            border-right: 2px solid #2a2a30;
+        }
+
+        .stat-box {
+            background: #25252b;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ffd700;
+        }
+
+        .stat-box h3 {
+            font-size: 12px;
+            color: #aaa;
+            text-transform: uppercase;
+        }
+
+        .stat-box p {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        button {
+            background: #ffd700;
+            color: #000;
+            border: none;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        button:hover { background: #ffea6c; }
+        button:active { transform: scale(0.98); }
+        button:disabled { background: #555; color: #888; cursor: not-allowed; }
+
+        /* 🎲 LUCKY BLOCK DROP ZONE */
+        #lucky-block-zone {
+            background: #25252b;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        #block-graphic {
+            width: 100px;
+            height: 100px;
+            background: #ffcc00;
+            border: 4px solid #b38f00;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 48px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 0px #000;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+        }
+
+        .bounce { animation: bounce 0.4s ease alternate 2; }
+        @keyframes bounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-20px); }
+        }
+
+        /* ⚔️ BATTLE ARENA */
+        #main-content {
+            display: grid;
+            grid-template-rows: 1fr 200px;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        #arena {
+            background: radial-gradient(circle, #2c3e50, #0f171e);
+            border: 4px solid #34495e;
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+
+        .fighter-slot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            width: 200px;
+        }
+
+        .fighter-card {
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid #555;
+            padding: 20px;
+            border-radius: 12px;
+            width: 100%;
+            text-align: center;
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .vs-divider {
+            font-size: 36px;
+            font-weight: bold;
+            color: #e74c3c;
+            font-style: italic;
+        }
+
+        /* 📜 LOGS PANEL */
+        #battle-logs {
+            background: #16161a;
+            border: 2px solid #2a2a30;
+            border-radius: 8px;
+            padding: 15px;
+            overflow-y: auto;
+            font-family: monospace;
+            color: #a2a2a8;
+        }
+
+        .log-entry { margin-bottom: 5px; font-size: 13px; }
+        .log-win { color: #2ecc71; font-weight: bold; }
+        .log-lose { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <!-- ⏳ LOADING SCREEN -->
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <h2>Loading Robot RNG Modules...</h2>
+    </div>
+
+    <!-- 📱 MAIN GAME -->
+    <div id="game-container">
+        
+        <!-- 📊 LEFT PANEL: REVENUE & RNG CONTROL -->
+        <div id="sidebar">
+            <div class="stat-box">
+                <h3>Cash</h3>
+                <p id="cash-display">$100</p>
+            </div>
+            <div class="stat-box">
+                <h3>Luck Level</h3>
+                <p id="luck-display">Lvl 1 (1x)</p>
+            </div>
+
+            <div id="lucky-block-zone">
+                <div id="block-graphic">?</div>
+                <button id="roll-btn" onclick="rollLuckyBlock()">Roll Lucky Block</button>
+            </div>
+
+            <button id="upgrade-btn" onclick="buyLuckUpgrade()" style="background: #2ecc71; color: white;">Upgrade Luck (Cost: $150)</button>
+        </div>
+
+        <!-- ⚔️ RIGHT PANEL: BATTLE ARENA & DATA -->
+        <div id="main-content">
+            <div id="arena">
+                <!-- Player Fighter -->
+                <div class="fighter-slot">
+                    <h3>Your Active Robot</h3>
+                    <div id="player-robot-card" class="fighter-card">
+                        <p style="color: #888;">No Robot Equipped</p>
+                    </div>
+                </div>
+
+                <div class="vs-divider">VS</div>
+
+                <!-- AI Challenger -->
+                <div class="fighter-slot">
+                    <h3>Challenger</h3>
+                    <div id="enemy-robot-card" class="fighter-card">
+                        <p style="color: #888;">Waiting for Match...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 📜 LOGS -->
+            <div id="battle-logs">
+                <div class="log-entry">🤖 System initialized. Ready to roll blocks!</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game State Variables
+        let playerCash = 100;
+        let luckLevel = 1;
+        let currentRobot = null;
+        let combatActive = false;
+
+        // Robot Data Pool (Rarity Chance: 1 in X base odds)
+        const robotPool = [
+            { name: "Rusty Scrapper", chance: 1, power: 10, color: "#95a5a6" },
+            { name: "Iron Defender", chance: 4, power: 30, color: "#3498db" },
+            { name: "Cyber Ninja", chance: 15, power: 90, color: "#9b59b6" },
+            { name: "Quantum Titan", chance: 60, power: 280, color: "#e67e22" },
+            { name: "Plasma Overlord", chance: 300, power: 950, color: "#e74c3c" },
+            { name: "RNG Nexus God", chance: 1500, power: 3500, color: "#f1c40f" }
+        ];
+
+        // Enemy Robot Pool for Arena Scaling
+        const enemyPool = [
+            { name: "Training Dummy", power: 15 },
+            { name: "Scrap Drone", power: 45 },
+            { name: "Enforcer Mech", power: 120 },
+            { name: "Cyber Dreadnought", power: 400 },
+            { name: "Doomsday Singularity", power: 1200 }
+        ];
+
+        // ⏳ Loading Screen Management
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loading-screen');
+                const gameContainer = document.getElementById('game-container');
+                
+                loader.style.opacity = 0;
+                gameContainer.style.visibility = 'visible';
+                
+                setTimeout(() => loader.remove(), 1000);
+                generateNewChallenger();
+            }, 2000); // 2 second mock load time
+        });
+
+        // 🎲 Lucky Block Roll Logic
+        function rollLuckyBlock() {
+            const block = document.getElementById('block-graphic');
+            const rollBtn = document.getElementById('roll-btn');
+            
+            rollBtn.disabled = true;
+            block.classList.add('bounce');
+            block.textContent = "🎲";
+
+            setTimeout(() => {
+                block.classList.remove('bounce');
+                block.textContent = "?";
+
+                let selectedRobot = robotPool[0];
+
+                // Check reward drop based on dynamic scaled calculation
+                for (let i = robotPool.length - 1; i >= 0; i--) {
+                    let item = robotPool[i];
+                    let dynamicChance = Math.max(1, item.chance / luckLevel);
+                    
+                    if (Math.random() * dynamicChance <= 1) {
